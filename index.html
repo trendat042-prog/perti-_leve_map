@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>خريطة النزهة الحية</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css" />
+    <style>
+        :root { --primary: #25D366; --gold: #FFD700; --dark: #1a1a1a; }
+        body, html { margin:0; padding:0; height:100%; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; }
+        #map { height: 100vh; width: 100vw; background: #e5e3df; }
+        
+        /* واجهة التحكم العائمة */
+        .search-box { position: absolute; top: 15px; left: 15px; right: 15px; z-index: 1000; display: flex; gap: 5px; }
+        input#searchInp { flex: 1; padding: 12px; border: none; border-radius: 25px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); outline: none; font-size: 16px; }
+        
+        /* زر الربح المباشر */
+        .add-btn { position: absolute; bottom: 25px; left: 50%; transform: translateX(-50%); z-index: 1000; 
+                    background: var(--primary); color: white; padding: 12px 25px; border-radius: 30px; 
+                    text-decoration: none; font-weight: bold; box-shadow: 0 5px 20px rgba(37,211,102,0.4); 
+                    display: flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; }
+
+        /* ستايل الأيقونات الذهبية (للمحلات المميزة) */
+        .gold-marker { background: var(--gold); border: 2px solid #b8860b; border-radius: 50%; }
+        
+        /* النافذة المنبثقة (Popup) */
+        .leaflet-popup-content-wrapper { border-radius: 12px; padding: 5px; }
+        .popup-card { text-align: center; }
+        .popup-card b { color: var(--dark); font-size: 16px; display: block; margin-bottom: 5px; }
+        .popup-card span { color: #666; font-size: 13px; }
+        .wa-call-btn { display: block; background: var(--primary); color: #fff; padding: 8px; 
+                       border-radius: 8px; text-decoration: none; margin-top: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="search-box">
+    <input type="text" id="searchInp" placeholder="ابحث عن صيدلية، مطعم، أو محل...">
+</div>
+
+<div id="map"></div>
+
+<a href="https://wa.me/201000000000?text=أرغب في ترقية نشاطي للون الذهبي" class="add-btn">
+    <span>✨ تميز بنشاطك الآن (اشتراك)</span>
+</a>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
+
+<script>
+    // 1. إعداد الخريطة (المركز: النزهة 2)
+    const map = L.map('map', { zoomControl: false }).setView([30.12, 31.38], 14);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+    // 2. تفعيل نظام العناقيد (Cluster) لمنع التهنيج في Realme C21
+    const markers = L.markerClusterGroup({
+        chunkedLoading: true, // تحميل الأنشطة على دفعات للحفاظ على الرام
+        spiderfyOnMaxZoom: true
+    });
+
+    // 3. قاعدة البيانات (هنا تضع الـ 1412 نشاطاً)
+    // تنسيق: [الاسم, الفئة, خط العرض, خط الطول, رقم الواتساب, هل هو مميز (1=ذهبي)]
+    const shopData = [
+        ["صيدلية فايق", "صيدلية", 30.125, 31.385, "201011111111", 1],
+        ["سوبر ماركت الشرقاوي", "بقالة", 30.122, 31.382, "201022222222", 0],
+        ["عيادة المستقبل", "طب", 30.128, 31.388, "201033333333", 1]
+        // سيتم حقن الـ 1412 نشاطاً هنا برمجياً
+    ];
+
+    // 4. دالة رسم الأنشطة
+    function renderShops(data) {
+        markers.clearLayers();
+        data.forEach(item => {
+            const isGold = item[5] === 1;
+            const markerOptions = isGold ? {
+                icon: L.divIcon({ className: 'gold-marker', iconSize: [12, 12] })
+            } : {};
+
+            const m = L.marker([item[2], item[3]], markerOptions);
+            m.bindPopup(`
+                <div class="popup-card">
+                    <b>${item[0]}</b>
+                    <span>${item[1]}</span>
+                    <a href="https://wa.me/${item[4]}" class="wa-call-btn">💬 واتساب سريع</a>
+                </div>
+            `);
+            markers.addLayer(m);
+        });
+        map.addLayer(markers);
+    }
+
+    renderShops(shopData);
+
+    // 5. محرك البحث السريع (Real-time Filter)
+    document.getElementById('searchInp').addEventListener('input', (e) => {
+        const val = e.target.value.toLowerCase();
+        const filtered = shopData.filter(s => s[0].toLowerCase().includes(val) || s[1].toLowerCase().includes(val));
+        renderShops(filtered);
+    });
+
+    // 6. تشغيل وضع الأوفلاين (Service Worker Cache)
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js');
+    }
+</script>
+</body>
+</html>
